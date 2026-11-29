@@ -53,7 +53,8 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 ### 対応範囲と依存
 
 - 直接依存は最小限にし、安易に増やさない。許可しているのは `github.com/spf13/cobra`・
-  `gopkg.in/yaml.v3`・`github.com/bmatcuk/doublestar/v4`・`github.com/santhosh-tekuri/jsonschema/v6` で、
+  `gopkg.in/yaml.v3`・`github.com/bmatcuk/doublestar/v4`・`github.com/santhosh-tekuri/jsonschema/v6`、
+  テストだけで使うプロパティベーステストの `pgregory.net/rapid` で、
   `go.mod` の直接依存と一致するかを `direct-deps-consistency` が突き合わせる
 - 開発用のツール（lint など）は本体の `go.mod` に入れず、ツールごとの `tools/<ツール名>/go.mod` の
   `tool` ディレクティブでバージョンを固定して `bash scripts/tool.sh <ツール名>` で実行する。手元に

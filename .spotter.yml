@@ -213,7 +213,7 @@ checks:
       - file: AGENTS.md
         line: '直接依存は最小限'
         until: '突き合わせる$'
-        extract: '`((?:github\.com|gopkg\.in|golang\.org)/[^`]+)`'
+        extract: '`((?:github\.com|gopkg\.in|golang\.org|pgregory\.net)/[^`]+)`'
 
   # docs/ 配下のページ集合と、目次（docs/README.md）・スキル索引
   # （skills/spotter-docs/SKILL.md）のリンク集合の突き合わせ。ページを増減したのに
