@@ -48,7 +48,7 @@ override:
   - path: ^internal/confighygiene$
     threshold: 96
   - path: ^internal/exempt$
-    threshold: 94
+    threshold: 96
   - path: ^internal/gitutil$
     threshold: 88
   - path: ^internal/hooks$
