@@ -114,3 +114,34 @@ func TestCheckRequiresReasonProperty(t *testing.T) {
 		}
 	})
 }
+
+func TestCheckRequiresSpaceAfterSkipProperty(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		trailer := genTrailerName(t)
+		head := trailer + ": skip"
+		var targets []string
+		if ts := rapid.SliceOfN(rapid.StringMatching(`[a-z0-9./]{1,10}`), 0, 3).Draw(t, "targets"); len(ts) > 0 {
+			targets = ts
+			head += "[" + strings.Join(ts, ",") + "]"
+		}
+		// 先頭が "[" だと対象の角括弧と区別できないため、理由の先頭からは外す
+		reason := rapid.StringMatching(`[a-zA-Zあ-ん0-9._-][a-zA-Zあ-ん0-9._-]{0,15}`).Draw(t, "reason")
+		cfg := Config{Enable: true, Trailer: trailer}
+
+		// 空白を挟んだ形は免除になり、同じ理由を空白なしで続けた形は免除にならない
+		spaced := "fix: 何か\n\n" + head + " " + reason
+		got, err := Check(cfg, spaced)
+		if err != nil {
+			t.Fatalf("Check(%q) error: %v", spaced, err)
+		}
+		if want := []Exemption{{Targets: targets, Reason: reason}}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("Check(%q) = %#v, want %#v", spaced, got, want)
+		}
+
+		joined := "fix: 何か\n\n" + head + reason
+		got, err = Check(cfg, joined)
+		if err != nil || got != nil {
+			t.Fatalf("Check(%q) = %#v, %v, want nil, nil", joined, got, err)
+		}
+	})
+}
