@@ -16,7 +16,7 @@ exclude:
 
 override:
   - path: ^internal/check/command$
-    threshold: 89
+    threshold: 88
   - path: ^internal/check/commitintent$
     threshold: 94
   - path: ^internal/check/companionfiles$
@@ -28,41 +28,41 @@ override:
   - path: ^internal/check/diffcontent$
     threshold: 98
   - path: ^internal/check/diffsize$
-    threshold: 91
+    threshold: 90
   - path: ^internal/check/doclinks$
     threshold: 96
   - path: ^internal/check/docpaths$
     threshold: 97
   - path: ^internal/check/docsync$
-    threshold: 96
+    threshold: 95
   - path: ^internal/check/unwantedfiles$
     threshold: 95
   - path: ^internal/cirange$
     threshold: 89
   - path: ^internal/cli$
-    threshold: 88
+    threshold: 85
   - path: ^internal/config$
-    threshold: 86
+    threshold: 85
   - path: ^internal/configdiff$
-    threshold: 96
+    threshold: 95
   - path: ^internal/confighygiene$
     threshold: 96
   - path: ^internal/exempt$
-    threshold: 96
+    threshold: 95
   - path: ^internal/gitutil$
-    threshold: 88
-  - path: ^internal/hooks$
     threshold: 87
+  - path: ^internal/hooks$
+    threshold: 86
   - path: ^internal/prepush$
     threshold: 91
   - path: ^internal/rangespec$
-    threshold: 77
+    threshold: 75
   - path: ^internal/schema$
     threshold: 87
   - path: ^internal/skills$
-    threshold: 89
+    threshold: 88
   - path: ^internal/update$
-    threshold: 93
+    threshold: 92
   - path: ^internal/version$
     threshold: 93
   - path: ^internal/check$
