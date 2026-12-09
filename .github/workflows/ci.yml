@@ -11,12 +11,19 @@ permissions:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}/{1}', matrix.shard, matrix.shards) || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Windows では git を起動するテストのプロセス起動が重く、テストが直列に並ぶ
+        # internal/cli などがジョブ時間を決めるため、テスト関数単位で分割して並列に走らせる。
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - { os: windows-latest, shard: 1, shards: 3 }
+          - { os: windows-latest, shard: 2, shards: 3 }
+          - { os: windows-latest, shard: 3, shards: 3 }
     steps:
       - uses: actions/checkout@v7
 
@@ -32,7 +39,13 @@ jobs:
         run: go build ./...
 
       - name: go test
+        if: ${{ !matrix.shard }}
         run: go test ./...
+
+      - name: go test (分割)
+        if: ${{ matrix.shard }}
+        shell: bash
+        run: bash scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }}
 
   lint:
     name: format & tidy
