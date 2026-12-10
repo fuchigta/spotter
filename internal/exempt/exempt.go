@@ -37,12 +37,9 @@ func skipPattern(trailer string) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// Check は message の**トレーラ段落**（末尾の、全行がトレーラ形式の段落）から
-// cfg.Trailer のスキップトレーラを全て集めて返す。理由が空のスキップは免除として
-// 認めない（免除には理由を添えて書く運用を前提にしている）。
-//
-// トレーラ段落が本文の途中にあっても対象にならない。git のトレーラと同じく、
-// メッセージ本文の最後の段落だけを見る（詳しくは trailerBlock を参照）。
+// Check は message の**トレーラ段落**から cfg.Trailer のスキップトレーラを全て集めて
+// 返す（どの段落をトレーラ段落とみなすかは trailerBlock を参照）。理由が空のスキップは
+// 免除として認めない（免除には理由を添えて書く運用を前提にしている）。
 func Check(cfg Config, message string) ([]Exemption, error) {
 	if !cfg.Enable {
 		return nil, nil
@@ -107,6 +104,13 @@ var trailerLineRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*:\s`)
 // 同じ段落にある免除トレーラの行がトレーラ段落の判定で無視されないようにするだけ。
 var breakingChangeLineRe = regexp.MustCompile(`^BREAKING CHANGE:\s`)
 
+// coAuthoredByLineRe と squashSeparatorRe は GitHub の squash マージが末尾に付ける
+// フッタ（"---------" の区切り行と Co-authored-by の段落）を見分ける。
+var (
+	coAuthoredByLineRe = regexp.MustCompile(`(?i)^Co-authored-by:\s`)
+	squashSeparatorRe  = regexp.MustCompile(`^-{3,}$`)
+)
+
 // normalize はコミットメッセージ本文を、commit-msg フックが受け取る生のファイル内容
 // （エディタのコメントや `git commit -v` の差分プレビューを含みうる）から、トレーラ判定に
 // 使える形に正規化する: 改行を LF に統一し、scissors 行（差分プレビューの区切り）以降と
@@ -167,13 +171,44 @@ func isTrailerLine(line string) bool {
 	return trailerLineRe.MatchString(line) || breakingChangeLineRe.MatchString(line)
 }
 
-// trailerBlock は正規化済みメッセージの**最後の段落**を取り出し、その段落の全ての行が
-// トレーラ形式（isTrailerLine）である場合だけそれを返す。1 行でもトレーラ形式でない行が
-// あれば ""（トレーラ無し）を返す。段落が 1 つしかないメッセージ（subject しか無い、
-// または本文が subject と地続きで空行が無い）も、その 1 段落を subject とみなしトレーラ
-// 無しとする（git interpret-trailers と同じ扱い）。
+// isCoAuthoredByParagraph は paragraph の全ての行が Co-authored-by トレーラかを判定する。
+func isCoAuthoredByParagraph(paragraph string) bool {
+	for _, line := range strings.Split(paragraph, "\n") {
+		if !coAuthoredByLineRe.MatchString(line) {
+			return false
+		}
+	}
+	return true
+}
+
+// stripSquashFooter は段落の列の末尾から、GitHub の squash マージが付けるフッタ
+// （Co-authored-by だけの段落と、その直前にあれば "---------" の区切り行だけの段落）を
+// 取り除く。squash マージはトレーラ段落の後ろにこのフッタを足し、利用者が正しく書いた
+// トレーラ段落を最後の段落でなくしてしまうため。区切り行は Co-authored-by の段落が
+// 後ろに続く場合だけ取り除く。
+func stripSquashFooter(paragraphs []string) []string {
+	end := len(paragraphs)
+	for end > 0 && isCoAuthoredByParagraph(paragraphs[end-1]) {
+		end--
+	}
+	if end < len(paragraphs) && end > 0 && squashSeparatorRe.MatchString(paragraphs[end-1]) {
+		end--
+	}
+	return paragraphs[:end]
+}
+
+// trailerBlock は正規化済みメッセージから squash マージのフッタ（stripSquashFooter）を
+// 除いた**最後の段落**を取り出し、その段落の全ての行がトレーラ形式（isTrailerLine）で
+// ある場合だけそれを返す。1 行でもトレーラ形式でない行があれば ""（トレーラ無し）を
+// 返す。段落が 1 つしかないメッセージ（subject しか無い、または本文が subject と地続きで
+// 空行が無い）も、その 1 段落を subject とみなしトレーラ無しとする（git
+// interpret-trailers と同じ扱い）。
+//
+// それより前の段落は、全ての行がトレーラ形式でも対象にしない。本文中に引用した
+// コミットメッセージのトレーラや、squash で連結された途中のコミットのトレーラを、
+// 書き手が今のコミットの免除として書いたものと区別できないため。
 func trailerBlock(message string) string {
-	paragraphs := splitParagraphs(normalize(message))
+	paragraphs := stripSquashFooter(splitParagraphs(normalize(message)))
 	if len(paragraphs) < 2 {
 		return ""
 	}
