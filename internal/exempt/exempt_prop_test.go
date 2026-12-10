@@ -1,6 +1,7 @@
 package exempt
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -34,6 +35,26 @@ func genSkip(t *rapid.T, trailer string) (string, Exemption) {
 	return line, Exemption{Targets: targets, Reason: reason}
 }
 
+// genSquashFooter は GitHub の squash マージが末尾に付けるフッタを生成する。空文字列
+// （フッタ無し）、Co-authored-by だけの段落、区切り行に続く Co-authored-by の段落のどれか。
+func genSquashFooter(t *rapid.T) string {
+	n := rapid.IntRange(1, 3).Draw(t, "co-authors")
+	var lines []string
+	for i := range n {
+		key := rapid.SampledFrom([]string{"Co-authored-by", "Co-Authored-By"}).Draw(t, "co-author-key")
+		lines = append(lines, fmt.Sprintf("%s: someone%d <someone%d@example.com>", key, i, i))
+	}
+	block := strings.Join(lines, "\n")
+	switch rapid.SampledFrom([]string{"none", "co-authors", "separator"}).Draw(t, "footer") {
+	case "co-authors":
+		return "\n\n" + block
+	case "separator":
+		return "\n\n---------\n\n" + block
+	default:
+		return ""
+	}
+}
+
 func TestCheckDisabledProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		cfg := Config{Enable: false, Trailer: rapid.String().Draw(t, "trailer")}
@@ -60,7 +81,7 @@ func TestCheckRoundTripProperty(t *testing.T) {
 			lines = append(lines, line)
 			want = append(want, e)
 		}
-		msg := "fix: 何か\n\n" + genProse(t, "body") + "\n\n" + strings.Join(lines, "\n")
+		msg := "fix: 何か\n\n" + genProse(t, "body") + "\n\n" + strings.Join(lines, "\n") + genSquashFooter(t)
 
 		got, err := Check(Config{Enable: true, Trailer: trailer}, msg)
 		if err != nil {
@@ -88,6 +109,7 @@ func TestCheckIgnoresNonFinalTrailersProperty(t *testing.T) {
 			// 最後の段落でも、トレーラ形式でない行が 1 行でもあればトレーラ段落ではない
 			msg = "fix: 何か\n\n" + line + "\n" + genProse(t, "last")
 		}
+		msg += genSquashFooter(t)
 
 		got, err := Check(Config{Enable: true, Trailer: trailer}, msg)
 		if err != nil || got != nil {
