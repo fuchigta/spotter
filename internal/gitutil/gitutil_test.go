@@ -2,9 +2,11 @@ package gitutil_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -1324,5 +1326,120 @@ func TestStagedSourceFromEmptyTreeBaseFileNotFound(t *testing.T) {
 	}
 	if ok {
 		t.Errorf("base=EmptyTree では ok=false のはずが true, data=%q", data)
+	}
+}
+
+// diffResult は Stats と DiffLines の結果（エラーを含む）を、設定の違いで比べられる形に
+// まとめたもの。
+type diffResult struct {
+	stats    string
+	diffs    map[string]string
+	errorMsg string
+}
+
+func collectDiffResult(src check.Source, paths []string) diffResult {
+	res := diffResult{diffs: map[string]string{}}
+	stats, err := src.Stats()
+	if err != nil {
+		res.errorMsg = err.Error()
+		return res
+	}
+	res.stats = fmt.Sprintf("%+v", stats)
+	for _, p := range paths {
+		diff, err := src.DiffLines(p)
+		if err != nil {
+			res.errorMsg = err.Error()
+			return res
+		}
+		res.diffs[p] = diff
+	}
+	return res
+}
+
+// setupConfigSensitiveDiff は、利用者の git 設定で diff の出力が変わる変更をステージする。
+// 戻り値は DiffLines を取るパス。
+func setupConfigSensitiveDiff(t *testing.T, dir, baseSHA string) []string {
+	t.Helper()
+	lines := func(ls ...string) []byte { return []byte(strings.Join(ls, "\n") + "\n") }
+
+	// algo.txt: myers / patience / histogram で numstat の行数が 3 通りに分かれる。
+	writeTestFile(t, dir, "algo.txt", lines("{", "a", "a", "a", "}", "{", "}", "c", "a", "c", "a", "b", "}", "a"))
+	// indent.txt: diff.indentHeuristic の有無で追加行の位置（行番号）が変わる。
+	writeTestFile(t, dir, "indent.txt", lines("", "{", "", "  x", "  y", "f(){", "  x", "f(){"))
+	// hunks.txt: 離れた 3 か所の変更。diff.interHunkContext で 1 つのハンクにまとめられる。
+	writeTestFile(t, dir, "hunks.txt", lines("a", "b", "c", "d", "e", "f", "g"))
+	// old.txt: 改名だけの変更。diff.renames=false だと全行の追加と削除になる。
+	writeTestFile(t, dir, "old.txt", lines("1", "2", "3", "4", "5"))
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+baseSHA+",sub")
+	runGit(t, dir, "commit", "-q", "-m", "base")
+	headSHA := runGit(t, dir, "rev-parse", "HEAD")
+
+	writeTestFile(t, dir, "algo.txt", lines("{", "b", "{", "{", "a", "}", "c", "a", "c", "c", "a", "c", "a", "{"))
+	writeTestFile(t, dir, "indent.txt", lines("", "{", "", "  x", "  y", "f(){", "  x", "f(){", "  y", "  x", "f(){"))
+	writeTestFile(t, dir, "hunks.txt", lines("A", "b", "c", "D", "e", "f", "G"))
+	runGit(t, dir, "mv", "old.txt", "new.txt")
+	runGit(t, dir, "add", "-A")
+	// sub: submodule（gitlink）の指す commit を変える。diff.submodule で -U0 の表記が変わる。
+	// 作業ツリーに sub が無いため add -A で index から外れるので、--add で入れ直す。
+	runGit(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+headSHA+",sub")
+	return []string{"algo.txt", "indent.txt", "hunks.txt", "new.txt", "sub"}
+}
+
+func TestDiffResultsIgnoreUserDiffConfig(t *testing.T) {
+	tests := []struct {
+		name       string
+		config     [][2]string
+		attributes string
+	}{
+		{name: "diff.algorithm=histogram", config: [][2]string{{"diff.algorithm", "histogram"}}},
+		{name: "diff.algorithm=patience", config: [][2]string{{"diff.algorithm", "patience"}}},
+		{name: "diff ドライバの algorithm", config: [][2]string{{"diff.spot.algorithm", "histogram"}}, attributes: "* diff=spot\n"},
+		{name: "diff ドライバの textconv", config: [][2]string{{"diff.spot.textconv", "false"}}, attributes: "* diff=spot\n"},
+		{name: "diff.external", config: [][2]string{{"diff.external", "false"}}},
+		{name: "diff.renames=false", config: [][2]string{{"diff.renames", "false"}}},
+		{name: "color.ui=always", config: [][2]string{{"color.ui", "always"}}},
+		{name: "diff.indentHeuristic=false", config: [][2]string{{"diff.indentHeuristic", "false"}}},
+		{name: "diff.interHunkContext=5", config: [][2]string{{"diff.interHunkContext", "5"}}},
+		{name: "diff.submodule=log", config: [][2]string{{"diff.submodule", "log"}}},
+		{name: "diff.noprefix=true", config: [][2]string{{"diff.noprefix", "true"}}},
+		{name: "diff.mnemonicPrefix=true", config: [][2]string{{"diff.mnemonicPrefix", "true"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, baseSHA := newTestRepo(t)
+			dir := repo.Dir
+			paths := setupConfigSensitiveDiff(t, dir, baseSHA)
+
+			wantStaged := collectDiffResult(gitutil.New(dir).StagedSource(), paths)
+			fromSHA := runGit(t, dir, "rev-parse", "HEAD")
+			runGit(t, dir, "commit", "-q", "-m", "change")
+			toSHA := runGit(t, dir, "rev-parse", "HEAD")
+			wantRange := collectDiffResult(gitutil.New(dir).RangeSource(fromSHA, toSHA), paths)
+			// staged の比較に戻すため、変更を index に残したままコミットだけ取り消す。
+			runGit(t, dir, "reset", "-q", "--soft", fromSHA)
+
+			// 利用者の設定はグローバル設定として渡す（リポジトリの .git/config に書く設定と
+			// 同じく git が読み、テストを動かす環境のリポジトリ設定の扱いに左右されない）。
+			globalConfig := filepath.Join(t.TempDir(), "gitconfig")
+			for _, kv := range tt.config {
+				runGit(t, dir, "config", "--file", globalConfig, kv[0], kv[1])
+			}
+			t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+			if tt.attributes != "" {
+				attrPath := runGit(t, dir, "rev-parse", "--git-path", "info/attributes")
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, attrPath)), 0o755); err != nil {
+					t.Fatalf("ディレクトリ作成に失敗しました: %v", err)
+				}
+				writeTestFile(t, dir, attrPath, []byte(tt.attributes))
+			}
+
+			if got := collectDiffResult(gitutil.New(dir).StagedSource(), paths); !reflect.DeepEqual(got, wantStaged) {
+				t.Errorf("staged の結果が設定で変わりました\ngot:  %+v\nwant: %+v", got, wantStaged)
+			}
+			if got := collectDiffResult(gitutil.New(dir).RangeSource(fromSHA, toSHA), paths); !reflect.DeepEqual(got, wantRange) {
+				t.Errorf("range の結果が設定で変わりました\ngot:  %+v\nwant: %+v", got, wantRange)
+			}
+		})
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -105,6 +106,30 @@ func (r *Repo) fileSet(key string, load func() (map[string]struct{}, error)) (ma
 	r.mu.Unlock()
 
 	return set, nil
+}
+
+// patchDiffOptions は行の中身や行数を返す diff 呼び出し（DiffLines / Stats）に付ける
+// オプション。利用者の git 設定（diff.algorithm・diff.<driver>.algorithm・diff.renames・
+// color.*・diff.indentHeuristic・diff.interHunkContext・diff.submodule・diff.external・
+// textconv・diff.noprefix などの接頭辞）で出力が変わると、手元と CI で検査の結果が
+// ずれるため、どれも設定していない場合の git の既定と同じ値をコマンドラインで固定する。
+// 名前だけを返す呼び出し（ChangedFiles / DeletedFiles）の出力はこれらの設定で変わらないため付けない。
+var patchDiffOptions = []string{
+	"--no-color",
+	"--no-ext-diff",
+	"--no-textconv",
+	"--diff-algorithm=myers",
+	"--indent-heuristic",
+	"--inter-hunk-context=0",
+	"--find-renames",
+	"--submodule=short",
+	"--src-prefix=a/",
+	"--dst-prefix=b/",
+}
+
+// patchDiffArgs は head（"diff" と比較元の指定）に patchDiffOptions と extra を続けた引数列を返す。
+func patchDiffArgs(head []string, extra ...string) []string {
+	return slices.Concat(head, patchDiffOptions, extra)
 }
 
 // fileSets のキー。インデックスと tree で名前空間を分け、"index" という名前の ref の
@@ -481,7 +506,7 @@ func (s stagedSource) ChangedFiles() ([]string, error) {
 }
 
 func (s stagedSource) DiffLines(path string) (string, error) {
-	return s.r.cachedRun(s.diffCachedArgs("-U0", "--", path)...)
+	return s.r.cachedRun(patchDiffArgs(s.diffCachedArgs(), "-U0", "--", path)...)
 }
 
 func (s stagedSource) BlobSize(path string) (int64, error) {
@@ -489,7 +514,7 @@ func (s stagedSource) BlobSize(path string) (int64, error) {
 }
 
 func (s stagedSource) Stats() ([]check.FileStat, error) {
-	out, err := s.r.cachedRun(s.diffCachedArgs("--numstat", "-z")...)
+	out, err := s.r.cachedRun(patchDiffArgs(s.diffCachedArgs(), "--numstat", "-z")...)
 	if err != nil {
 		return nil, err
 	}
@@ -572,7 +597,7 @@ func (s rangeSource) ChangedFiles() ([]string, error) {
 }
 
 func (s rangeSource) DiffLines(path string) (string, error) {
-	return s.r.cachedRun("diff", "-U0", s.from, s.to, "--", path)
+	return s.r.cachedRun(patchDiffArgs([]string{"diff"}, "-U0", s.from, s.to, "--", path)...)
 }
 
 func (s rangeSource) BlobSize(path string) (int64, error) {
@@ -580,7 +605,7 @@ func (s rangeSource) BlobSize(path string) (int64, error) {
 }
 
 func (s rangeSource) Stats() ([]check.FileStat, error) {
-	out, err := s.r.cachedRun("diff", "--numstat", "-z", s.from, s.to)
+	out, err := s.r.cachedRun(patchDiffArgs([]string{"diff"}, "--numstat", "-z", s.from, s.to)...)
 	if err != nil {
 		return nil, err
 	}
