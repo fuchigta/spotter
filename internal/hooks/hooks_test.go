@@ -25,8 +25,6 @@ func newTestRepo(t *testing.T) *gitutil.Repo {
 	}
 
 	run("init", "-q", "-b", "main")
-	run("config", "user.name", "spotter test")
-	run("config", "user.email", "spotter@example.invalid")
 
 	return gitutil.New(dir)
 }

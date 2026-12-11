@@ -29,8 +29,6 @@ func newCheckTestRepo(t *testing.T) string {
 	dir := t.TempDir()
 
 	runGitCLIForCheckTest(t, dir, "init", "-q", "-b", "main")
-	runGitCLIForCheckTest(t, dir, "config", "user.name", "spotter test")
-	runGitCLIForCheckTest(t, dir, "config", "user.email", "spotter@example.invalid")
 
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
 		t.Fatalf("ファイル作成に失敗しました: %v", err)
