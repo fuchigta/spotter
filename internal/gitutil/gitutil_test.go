@@ -34,8 +34,6 @@ func newTestRepo(t *testing.T) (*gitutil.Repo, string) {
 	dir := t.TempDir()
 
 	runGit(t, dir, "init", "-q", "-b", "main")
-	runGit(t, dir, "config", "user.name", "spotter test")
-	runGit(t, dir, "config", "user.email", "spotter@example.invalid")
 
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
 		t.Fatalf("ファイル作成に失敗しました: %v", err)
@@ -481,8 +479,6 @@ func TestRangeSourceExistsGitErrorIsNotNotFound(t *testing.T) {
 func TestStagedSourceBaseFileNoHeadIsNotFound(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init", "-q", "-b", "main")
-	runGit(t, dir, "config", "user.name", "spotter test")
-	runGit(t, dir, "config", "user.email", "spotter@example.invalid")
 
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
 		t.Fatalf("ファイル作成に失敗しました: %v", err)
@@ -1154,8 +1150,6 @@ func TestUnpushedRangeOriginFallsBackToHead(t *testing.T) {
 func TestUnpushedRangeOriginNoHeadReturnsEmptyBase(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init", "-q", "-b", "main")
-	runGit(t, dir, "config", "user.name", "spotter test")
-	runGit(t, dir, "config", "user.email", "spotter@example.invalid")
 
 	base, messages, err := gitutil.New(dir).UnpushedRangeOrigin()
 	if err != nil {

@@ -30,8 +30,6 @@ func newTestRepo(t *testing.T, commits []struct{ file, message string }) (*gitut
 	}
 
 	run("init", "-q", "-b", "main")
-	run("config", "user.name", "spotter test")
-	run("config", "user.email", "spotter@example.invalid")
 
 	var shas []string
 	for _, c := range commits {
