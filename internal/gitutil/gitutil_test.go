@@ -637,6 +637,77 @@ func TestStagedSourceTargetFileIsMemoizedPerRepo(t *testing.T) {
 	}
 }
 
+// commitReads はコミット単位の読み取り（ParentOrEmptyTree/CommitMessageBody/CommitLabel）の結果を 1 組にしたもの。
+type commitReads struct {
+	parent, body, label string
+}
+
+func readCommit(t *testing.T, repo *gitutil.Repo, sha string) commitReads {
+	t.Helper()
+	parent, err := repo.ParentOrEmptyTree(sha)
+	if err != nil {
+		t.Fatalf("ParentOrEmptyTree(%s) error: %v", sha, err)
+	}
+	body, err := repo.CommitMessageBody(sha)
+	if err != nil {
+		t.Fatalf("CommitMessageBody(%s) error: %v", sha, err)
+	}
+	label, err := repo.CommitLabel(sha)
+	if err != nil {
+		t.Fatalf("CommitLabel(%s) error: %v", sha, err)
+	}
+	return commitReads{parent: parent, body: body, label: label}
+}
+
+// TestCommitReadsAreMemoizedPerRepo は、コミット単位の読み取りが根コミット・通常のコミット・
+// 日本語の複数行メッセージのコミットで期待どおりの結果を返し、同じ Repo からの 2 回目は
+// git を起動せずに同じ結果を返すことを確かめる。2 回目の前に .git を退避して git を
+// 使えなくし、別の Repo インスタンスでは読めないことで、結果がキャッシュから来ていることを示す。
+func TestCommitReadsAreMemoizedPerRepo(t *testing.T) {
+	repo, root := newTestRepo(t)
+	dir := repo.Dir
+
+	writeTestFile(t, dir, "b.txt", []byte("b\n"))
+	runGit(t, dir, "add", "b.txt")
+	runGit(t, dir, "commit", "-q", "-m", "2nd")
+	second := runGit(t, dir, "rev-parse", "HEAD")
+
+	writeTestFile(t, dir, "c.txt", []byte("c\n"))
+	runGit(t, dir, "add", "c.txt")
+	runGit(t, dir, "commit", "-q", "-m", "feat: 日本語の件名\n\n本文の 1 行目\n本文の 2 行目")
+	third := runGit(t, dir, "rev-parse", "HEAD")
+
+	short := func(sha string) string { return runGit(t, dir, "rev-parse", "--short", sha) }
+	tests := []struct {
+		name string
+		sha  string
+		want commitReads
+	}{
+		{"根コミット", root, commitReads{gitutil.EmptyTree, "1st\n\n", short(root) + " 1st"}},
+		{"通常のコミット", second, commitReads{root, "2nd\n\n", short(second) + " 2nd"}},
+		{"日本語の複数行メッセージ", third, commitReads{second, "feat: 日本語の件名\n\n本文の 1 行目\n本文の 2 行目\n\n", short(third) + " feat: 日本語の件名"}},
+	}
+
+	for _, tc := range tests {
+		if got := readCommit(t, repo, tc.sha); got != tc.want {
+			t.Errorf("%s: 1 回目 = %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+
+	if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(dir, ".git.moved")); err != nil {
+		t.Fatalf(".git の退避に失敗しました: %v", err)
+	}
+	if _, err := gitutil.New(dir).CommitLabel(root); err == nil {
+		t.Fatalf(".git を退避した後は別の Repo から CommitLabel() が失敗するはず")
+	}
+
+	for _, tc := range tests {
+		if got := readCommit(t, repo, tc.sha); got != tc.want {
+			t.Errorf("%s: 同じ Repo からの 2 回目 = %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // TestStagedSourceChangedFilesIsMemoizedPerRepo は、同じ Repo から複数回 ChangedFiles() を
 // 呼んでも git を再実行せず、最初に取得した結果を返し続けることを確かめる。spotter の
 // 1 回の実行の中ではインデックスが変わらない前提のキャッシュなので、Go 側を経由せず
