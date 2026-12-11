@@ -114,6 +114,36 @@ gitutil の `RevListNoMerges` / `RangeMessages` に渡すだけで、`<from>..<t
 `<local> --not --remotes [<remote sha>]` のような複数語の式も、この経路をそのまま
 通ります（[hooks.md](hooks.md) 参照）。
 
+## 差分の出力は利用者の git 設定に左右されない
+
+`Source.DiffLines()`（`-U0` の差分）と `Source.Stats()`（`--numstat`）は、行の中身や
+行数を変えてしまう git 設定の影響を受けないよう、どれも設定していない場合の git の既定と
+同じ値をコマンドラインで固定して呼びます。手元の `~/.gitconfig` だけにある設定で、
+CI と結果がずれないようにするためです。
+
+| 固定するオプション | 打ち消す設定 |
+|---|---|
+| `--diff-algorithm=myers` | `diff.algorithm`、diff ドライバの `diff.<driver>.algorithm` |
+| `--find-renames` | `diff.renames` |
+| `--indent-heuristic` | `diff.indentHeuristic` |
+| `--inter-hunk-context=0` | `diff.interHunkContext` |
+| `--no-color` | `color.ui` / `color.diff` |
+| `--no-ext-diff` / `--no-textconv` | `diff.external`、diff ドライバの `textconv` |
+| `--submodule=short` | `diff.submodule` |
+| `--src-prefix=a/` / `--dst-prefix=b/` | `diff.noprefix` / `diff.mnemonicPrefix` / `diff.srcPrefix` / `diff.dstPrefix` |
+
+`Source.ChangedFiles()` / `Source.DeletedFiles()` はパスの一覧だけを返し、上の設定では
+結果が変わらないため固定していません。次の設定は上の方法では既定に戻せず、手元だけで
+設定していると結果が CI とずれることがあります。
+
+- `diff.ignoreSubmodules` と `.git/config` の `submodule.<name>.ignore`（submodule の
+  変更が一覧から消える。`--ignore-submodules=none` で固定すると `.gitmodules` に書いた
+  `ignore` まで打ち消してしまう）
+- `core.bigFileThreshold`（超えたファイルが `Stats` でバイナリ扱いになる）
+- `core.attributesFile` と `.git/info/attributes`（`-diff` などの属性）
+- `diff.orderFile`（一覧の順序だけが変わる）
+- `diff.renameLimit`（内容の一致しない改名の検出だけに効く）
+
 ## 比較の両端のファイルを読む（EndpointReader）
 
 `Source` は差分・ファイル一覧しか見せませんが、検査によっては比較の**両端**それぞれの
