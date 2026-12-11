@@ -1462,16 +1462,12 @@ func TestDiffResultsIgnoreUserDiffConfig(t *testing.T) {
 
 // quotedPathNames は `-z` なしの git の出力でクォートやエスケープの対象になる文字を含むパス。
 // ファイルシステムを通さずインデックスに直接入れるため、作業ツリーに作れない名前も使える。
-// Git for Windows はインデックスのパスにもバックスラッシュを許さないため、Windows では外す。
+// Git for Windows は core.protectNTFS により、NTFS で使えない文字（引用符・バックスラッシュ・
+// 制御文字）を含むパスをインデックスにも入れられないため、Windows では非 ASCII のパスだけにする。
 func quotedPathNames() []string {
-	paths := []string{
-		"文書/日本語.md",
-		"q\"uote.txt",
-		"tab\tname.txt",
-		"new\nline.txt",
-	}
+	paths := []string{"文書/日本語.md"}
 	if runtime.GOOS != "windows" {
-		paths = append(paths, `back\slash.txt`)
+		paths = append(paths, "q\"uote.txt", "tab\tname.txt", "new\nline.txt", `back\slash.txt`)
 	}
 	return paths
 }
