@@ -133,7 +133,9 @@ CI と結果がずれないようにするためです。
 | `--src-prefix=a/` / `--dst-prefix=b/` | `diff.noprefix` / `diff.mnemonicPrefix` / `diff.srcPrefix` / `diff.dstPrefix` |
 
 `Source.ChangedFiles()` / `Source.DeletedFiles()` はパスの一覧だけを返し、上の設定では
-結果が変わらないため固定していません。次の設定は上の方法では既定に戻せず、手元だけで
+結果が変わらないため固定していません。パスは `-z`（NUL 区切り）で受け取るため、
+`core.quotepath` の値にかかわらず、非 ASCII 文字・引用符・バックスラッシュ・タブ・改行を
+含むパスもクォートやエスケープのない実在のパスとして返ります。次の設定は上の方法では既定に戻せず、手元だけで
 設定していると結果が CI とずれることがあります。
 
 - `diff.ignoreSubmodules` と `.git/config` の `submodule.<name>.ignore`（submodule の

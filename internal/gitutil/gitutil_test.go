@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -1457,4 +1458,82 @@ func TestDiffResultsIgnoreUserDiffConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+// quotedPathNames は `-z` なしの git の出力でクォートやエスケープの対象になる文字を含むパス。
+// ファイルシステムを通さずインデックスに直接入れるため、作業ツリーに作れない名前も使える。
+// Git for Windows はインデックスのパスにもバックスラッシュを許さないため、Windows では外す。
+func quotedPathNames() []string {
+	paths := []string{
+		"文書/日本語.md",
+		"q\"uote.txt",
+		"tab\tname.txt",
+		"new\nline.txt",
+	}
+	if runtime.GOOS != "windows" {
+		paths = append(paths, `back\slash.txt`)
+	}
+	return paths
+}
+
+func TestChangedFilesReturnsRawPathsRegardlessOfQuotePath(t *testing.T) {
+	tests := []struct {
+		name   string
+		config [][2]string
+	}{
+		{name: "core.quotepath 未設定"},
+		{name: "core.quotepath=true", config: [][2]string{{"core.quotepath", "true"}}},
+		{name: "core.quotepath=false", config: [][2]string{{"core.quotepath", "false"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// 開発者の ~/.gitconfig に左右されないよう、グローバル設定を空から組み立てる。
+			configDir := t.TempDir()
+			globalConfig := filepath.Join(configDir, "gitconfig")
+			writeTestFile(t, configDir, "gitconfig", nil)
+			for _, kv := range tt.config {
+				runGit(t, configDir, "config", "--file", globalConfig, kv[0], kv[1])
+			}
+			t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+
+			repo, fromSHA := newTestRepo(t)
+			dir := repo.Dir
+			want := quotedPathNames()
+			blob := hashObject(t, dir, "x\n")
+			for _, p := range want {
+				runGit(t, dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+p)
+			}
+
+			staged, err := repo.StagedSource().ChangedFiles()
+			if err != nil {
+				t.Fatalf("staged の ChangedFiles: %v", err)
+			}
+			if !equalUnordered(staged, want) {
+				t.Errorf("staged の ChangedFiles = %q, want %q", staged, want)
+			}
+
+			runGit(t, dir, "commit", "-q", "-m", "change")
+			toSHA := runGit(t, dir, "rev-parse", "HEAD")
+			ranged, err := repo.RangeSource(fromSHA, toSHA).ChangedFiles()
+			if err != nil {
+				t.Fatalf("range の ChangedFiles: %v", err)
+			}
+			if !equalUnordered(ranged, want) {
+				t.Errorf("range の ChangedFiles = %q, want %q", ranged, want)
+			}
+		})
+	}
+}
+
+// hashObject は content を blob としてリポジトリに書き、その sha を返す。
+func hashObject(t *testing.T, dir, content string) string {
+	t.Helper()
+	cmd := exec.Command("git", "hash-object", "-w", "--stdin")
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(content)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git hash-object: %v", err)
+	}
+	return strings.TrimSpace(string(out))
 }
