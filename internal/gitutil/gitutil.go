@@ -504,12 +504,16 @@ func (s stagedSource) diffCachedArgs(extra ...string) []string {
 	return append(args, extra...)
 }
 
+// ChangedFiles は `-z` を付けて、パスをクォートもエスケープもしない NUL 区切りで受け取る。
+// `-z` が無いと、非 ASCII 文字を含むパスが core.quotepath の値によって八進エスケープで
+// クォートされたりされなかったりし、引用符・バックスラッシュ・タブ・改行を含むパスは
+// core.quotepath=false でもクォートされるため、実在しないパスを返して手元と CI で結果がずれる。
 func (s stagedSource) ChangedFiles() ([]string, error) {
-	out, err := s.r.cachedRun(s.diffCachedArgs("--name-only", "--diff-filter=ACMR")...)
+	out, err := s.r.cachedRun(s.diffCachedArgs("--name-only", "-z", "--diff-filter=ACMR")...)
 	if err != nil {
 		return nil, err
 	}
-	return splitNonEmptyLines(out), nil
+	return splitNonEmptyTokensZ(out), nil
 }
 
 func (s stagedSource) DiffLines(path string) (string, error) {
@@ -595,12 +599,13 @@ func (r *Repo) RangeSource(from, to string) check.Source {
 	return rangeSource{r: r, from: from, to: to}
 }
 
+// ChangedFiles は stagedSource.ChangedFiles と同じ理由で `-z` を使う。
 func (s rangeSource) ChangedFiles() ([]string, error) {
-	out, err := s.r.cachedRun("diff", "--name-only", "--diff-filter=ACMR", s.from, s.to)
+	out, err := s.r.cachedRun("diff", "--name-only", "-z", "--diff-filter=ACMR", s.from, s.to)
 	if err != nil {
 		return nil, err
 	}
-	return splitNonEmptyLines(out), nil
+	return splitNonEmptyTokensZ(out), nil
 }
 
 func (s rangeSource) DiffLines(path string) (string, error) {
