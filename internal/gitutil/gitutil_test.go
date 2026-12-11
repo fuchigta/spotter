@@ -248,6 +248,21 @@ func sourceScenarios() []sourceScenario {
 			wantDiffPath:     "file with spaces.txt",
 			wantAdded:        []wantLine{{1, "hello"}},
 		},
+		{
+			name: "パスに非 ASCII 文字を含むファイル",
+			setup: func(t *testing.T, dir, initialSHA string) (string, []string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Join(dir, "文書"), 0o755); err != nil {
+					t.Fatalf("ディレクトリ作成に失敗しました: %v", err)
+				}
+				writeTestFile(t, dir, filepath.Join("文書", "日本語.md"), []byte("こんにちは\n"))
+				runGit(t, dir, "add", "-A")
+				return initialSHA, []string{"文書/日本語.md"}
+			},
+			wantChangedFiles: []string{"文書/日本語.md"},
+			wantDiffPath:     "文書/日本語.md",
+			wantAdded:        []wantLine{{1, "こんにちは"}},
+		},
 	}
 }
 
