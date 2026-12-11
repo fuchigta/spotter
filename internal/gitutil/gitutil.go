@@ -24,11 +24,18 @@ const EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 // Repo はリポジトリのルートディレクトリに対する git 操作をまとめる。
 //
-// runCache / fileSets は check.Source 系（ChangedFiles/DeletedFiles/DiffLines/Stats/
-// BlobSize/Exists）の読み取り専用呼び出しだけをメモ化する。spotter の 1 回の実行の中では
-// インデックスや参照（staged の内容、range の from/to が指す commit）は変わらない前提
-// なので、同じ引数の呼び出しは同じ結果になる。config の set のような書き込み系や、
-// hooks 等が使う run はここに絡めない（run 自体は変えない）。
+// runCache / fileSets は、1 回の実行の中で同じ引数なら同じ結果になる読み取り専用の
+// 呼び出しだけをメモ化する。対象は 2 種類ある。
+//
+//   - check.Source 系（ChangedFiles/DeletedFiles/DiffLines/Stats/BlobSize/Exists）。
+//     spotter の 1 回の実行の中ではインデックスや参照（staged の内容、range の from/to が
+//     指す commit）は変わらない前提に立つ
+//   - コミット単位の読み取り（ParentOrEmptyTree/CommitMessageBody/CommitLabel）。引数は
+//     rev-list が返したコミットの SHA で、親・メッセージ・件名は SHA で決まる。
+//     rangespec.Plan は per-commit 粒度の検査グループごとに同じコミット列を読み直すため、
+//     メモ化しないと範囲のコミット数×グループ数×3 回 git を起動することになる
+//
+// config の set のような書き込み系や、hooks 等が使う run はここに絡めない（run 自体は変えない）。
 // mutex は複数 goroutine から同時に使われても runCache/fileSets を壊さないように守る。
 type Repo struct {
 	Dir string
@@ -61,7 +68,7 @@ func (r *Repo) run(args ...string) (string, error) {
 }
 
 // cachedRun は run と同じだが、args をキーに結果（出力・エラーの両方）をメモ化する。
-// check.Source 実装の読み取り専用の git 呼び出しからだけ使うこと。
+// Repo の doc に挙げた、1 回の実行の中で結果が変わらない読み取り専用の呼び出しからだけ使うこと。
 func (r *Repo) cachedRun(args ...string) (string, error) {
 	key := strings.Join(args, "\x00")
 
@@ -325,7 +332,7 @@ func (r *Repo) HeadCommit() (string, error) {
 
 // ParentOrEmptyTree は sha の親コミットを返す。根コミットなら EmptyTree を返す。
 func (r *Repo) ParentOrEmptyTree(sha string) (string, error) {
-	out, err := r.run("rev-parse", "-q", "--verify", sha+"^")
+	out, err := r.cachedRun("rev-parse", "-q", "--verify", sha+"^")
 	if err != nil {
 		return EmptyTree, nil
 	}
@@ -334,7 +341,7 @@ func (r *Repo) ParentOrEmptyTree(sha string) (string, error) {
 
 // CommitMessageBody はそのコミット単体のメッセージ本文を返す。
 func (r *Repo) CommitMessageBody(sha string) (string, error) {
-	return r.run("log", "-1", "--format=%B", sha)
+	return r.cachedRun("log", "-1", "--format=%B", sha)
 }
 
 // RangeMessages は range 式に含まれる各コミットのメッセージ本文を、コミットごとに
@@ -453,7 +460,7 @@ func (r *Repo) hasAnyRemoteTrackingRef() (bool, error) {
 
 // CommitLabel は "<短い sha> <件名>" というラベルを返す。
 func (r *Repo) CommitLabel(sha string) (string, error) {
-	out, err := r.run("log", "-1", "--format=%h %s", sha)
+	out, err := r.cachedRun("log", "-1", "--format=%h %s", sha)
 	if err != nil {
 		return "", err
 	}

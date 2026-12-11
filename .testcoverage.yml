@@ -53,7 +53,7 @@ override:
   - path: ^internal/exempt$
     threshold: 96
   - path: ^internal/gitutil$
-    threshold: 87
+    threshold: 89
   - path: ^internal/hooks$
     threshold: 86
   - path: ^internal/prepush$
