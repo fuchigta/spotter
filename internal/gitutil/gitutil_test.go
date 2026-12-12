@@ -30,19 +30,11 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// newTestRepo は a.txt（"a\n"）を "1st" でコミットしただけの main ブランチのリポジトリと、
+// そのコミットの SHA を返す（buildTestRepoTemplate のテンプレートのコピー）。
 func newTestRepo(t *testing.T) (*gitutil.Repo, string) {
 	t.Helper()
-	dir := t.TempDir()
-
-	runGit(t, dir, "init", "-q", "-b", "main")
-
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
-		t.Fatalf("ファイル作成に失敗しました: %v", err)
-	}
-	runGit(t, dir, "add", "a.txt")
-	runGit(t, dir, "commit", "-q", "-m", "1st")
-	sha := runGit(t, dir, "rev-parse", "HEAD")
-
+	dir, sha := copyTestRepoTemplate(t)
 	return gitutil.New(dir), sha
 }
 
