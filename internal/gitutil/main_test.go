@@ -21,5 +21,7 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	removeTestRepoTemplate()
+	os.Exit(code)
 }
