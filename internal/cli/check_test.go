@@ -24,28 +24,21 @@ func runGitCLIForCheckTest(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// newCheckTestRepo は a.txt（"a\n"）を "1st" でコミットしただけの main ブランチの
+// リポジトリを返す（buildCheckTestRepo のテンプレートのコピー）。
 func newCheckTestRepo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-
-	runGitCLIForCheckTest(t, dir, "init", "-q", "-b", "main")
-
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
-		t.Fatalf("ファイル作成に失敗しました: %v", err)
-	}
-	runGitCLIForCheckTest(t, dir, "add", "a.txt")
-	runGitCLIForCheckTest(t, dir, "commit", "-q", "-m", "1st")
-
-	return dir
+	return checkTestRepoTemplate.copyTo(t)
 }
+
+const unwantedFilesConfigYAML = "checks:\n  no-big-files:\n    type: unwanted-files\n    max_bytes: 1\n"
 
 // writeUnwantedFilesConfig は「1 byte を超えるファイルのステージを拒否する」だけの
 // 最小構成を書く。ステージした大きいファイルが違反として検出されるかどうかで、
 // 検査が実際に走ったかどうかを判定するために使う。
 func writeUnwantedFilesConfig(t *testing.T, dir string) {
 	t.Helper()
-	content := "checks:\n  no-big-files:\n    type: unwanted-files\n    max_bytes: 1\n"
-	if err := os.WriteFile(filepath.Join(dir, ".spotter.yml"), []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".spotter.yml"), []byte(unwantedFilesConfigYAML), 0o644); err != nil {
 		t.Fatalf(".spotter.yml の作成に失敗しました: %v", err)
 	}
 }
