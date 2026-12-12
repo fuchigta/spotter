@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"testing"
 )
@@ -14,19 +13,7 @@ import (
 // remote sha が実在する、通常の「更新」push を再現できる状態）で返す。
 func newPrePushTestRepo(t *testing.T) (local, remote string) {
 	t.Helper()
-	local = newCheckTestRepo(t)
-
-	remote = t.TempDir()
-	initCmd := exec.Command("git", "init", "-q", "--bare", remote)
-	if out, err := initCmd.CombinedOutput(); err != nil {
-		t.Fatalf("git init --bare: %v\n%s", err, out)
-	}
-
-	runGitCLIForCheckTest(t, local, "remote", "add", "origin", remote)
-	runGitCLIForCheckTest(t, local, "push", "-q", "origin", "main")
-	runGitCLIForCheckTest(t, local, "fetch", "-q", "origin")
-
-	return local, remote
+	return copyPrePushTemplate(t, prePushTestRepoTemplate)
 }
 
 // newPrePushTestRepoWithConfig は newPrePushTestRepo に加え、unwanted-files（1 byte 超で
@@ -35,15 +22,7 @@ func newPrePushTestRepo(t *testing.T) (local, remote string) {
 // 評価対象になる。
 func newPrePushTestRepoWithConfig(t *testing.T) (local, remote string) {
 	t.Helper()
-	local, remote = newPrePushTestRepo(t)
-
-	writeUnwantedFilesConfig(t, local)
-	runGitCLIForCheckTest(t, local, "add", ".spotter.yml")
-	runGitCLIForCheckTest(t, local, "commit", "-q", "-m", "add config")
-	runGitCLIForCheckTest(t, local, "push", "-q", "origin", "main")
-	runGitCLIForCheckTest(t, local, "fetch", "-q", "origin")
-
-	return local, remote
+	return copyPrePushTemplate(t, prePushTestRepoWithConfigTemplate)
 }
 
 func zeroSHA() string { return strings.Repeat("0", 40) }
