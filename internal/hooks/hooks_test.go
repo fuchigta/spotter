@@ -11,22 +11,10 @@ import (
 	"github.com/fuchigta/spotter/internal/hooks"
 )
 
+// newTestRepo は `git init -q -b main` しただけのリポジトリを返す（コミットは無い）。
 func newTestRepo(t *testing.T) *gitutil.Repo {
 	t.Helper()
-	dir := t.TempDir()
-
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-		}
-	}
-
-	run("init", "-q", "-b", "main")
-
-	return gitutil.New(dir)
+	return gitutil.New(copyEmptyRepoTemplate(t))
 }
 
 func TestParseHook(t *testing.T) {
