@@ -19,9 +19,16 @@ type Parsed struct {
 	Description string
 }
 
-// subjectPattern は "<type>(<scope>)!: <description>" の一般形。scope は任意、
+// headerExpr は subject のうち説明より前の "<type>(<scope>)!: " の部分。scope は任意、
 // ! は破壊的変更、コロンの後に半角スペース 1 つを挟んで説明が続く。
-var subjectPattern = regexp.MustCompile(`^([a-zA-Z0-9_-]+)(\(([a-zA-Z0-9._/-]+)\))?(!)?: (.+)$`)
+const headerExpr = `^([a-zA-Z0-9_-]+)(\(([a-zA-Z0-9._/-]+)\))?(!)?: `
+
+// subjectPattern は "<type>(<scope>)!: <description>" の一般形。説明は空にできない。
+var subjectPattern = regexp.MustCompile(headerExpr + `(.+)$`)
+
+// headerPattern は説明の有無を問わず subject の先頭部だけを見る。破壊的変更の "!" は
+// 説明が空でも意図がはっきりしているため、IsBreaking はこちらで判定する。
+var headerPattern = regexp.MustCompile(headerExpr)
 
 // FirstLine はコミットメッセージの 1 行目（subject）を返す。
 func FirstLine(msg string) string {
@@ -65,9 +72,10 @@ var breakingFooterPattern = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:`)
 // IsBreaking はコミットメッセージ全体（subject + 本文）が Conventional Commits の
 // 破壊的変更を表しているかどうかを返す。subject の "!"（例: "feat(api)!: ..."）と、
 // 本文フッタの "BREAKING CHANGE:" / "BREAKING-CHANGE:" のどちらかがあれば true。
-// subject が一般形に合わない場合は "!" 側を判定できないため、フッタだけで判断する。
+// subject の "!" は説明が空（"feat!: "）でも見る。先頭部が "<type>(<scope>)!: " の形に
+// 合わない場合は "!" 側を判定できないため、フッタだけで判断する。
 func IsBreaking(msg string) bool {
-	if parsed, ok := Parse(FirstLine(msg)); ok && parsed.Breaking {
+	if m := headerPattern.FindStringSubmatch(FirstLine(msg)); m != nil && m[4] == "!" {
 		return true
 	}
 	return breakingFooterPattern.MatchString(msg)

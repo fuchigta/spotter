@@ -58,7 +58,8 @@ Go 側にハードコードされた既定値は持ちません。下部の「�
 
 指定すると、コミットが [Conventional Commits](https://www.conventionalcommits.org/) の
 破壊的変更（subject の `!`、例: `feat(api)!: ...`。または本文フッタの `BREAKING CHANGE:` /
-`BREAKING-CHANGE:`）かどうかでこのルールの適用を絞ります。
+`BREAKING-CHANGE:`）かどうかでこのルールの適用を絞ります。subject の `!` は、説明が空
+（`feat!: `）でも破壊的変更とみなします。
 
 - `true`: 破壊的変更のときだけ適用する
 - `false`: 破壊的変更でないときだけ適用する
