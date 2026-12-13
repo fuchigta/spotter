@@ -75,6 +75,8 @@ func TestFirstLineIdempotentProperty(t *testing.T) {
 func TestIsBreakingProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		p := genSubjectParts(t)
+		// ! は説明が空や \r だけでも破壊的変更を表すので、説明にはそれらも含める。
+		p.description = rapid.StringMatching(`[^\n]{0,40}`).Draw(t, "anyDescription")
 		body := genPlainBody(t, "body")
 		footer := rapid.SampledFrom([]string{"", "BREAKING CHANGE: ", "BREAKING-CHANGE: "}).Draw(t, "footer")
 
