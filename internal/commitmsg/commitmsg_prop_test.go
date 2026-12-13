@@ -20,7 +20,9 @@ func genSubjectParts(t *rapid.T) subjectParts {
 		scope:    rapid.OneOf(rapid.Just(""), rapid.StringMatching(`[a-zA-Z0-9._/-]{1,12}`)).Draw(t, "scope"),
 		breaking: rapid.Bool().Draw(t, "breaking"),
 		// 改行を含まない非空の説明。先頭や途中の空白・記号・非 ASCII も許す。
-		description: rapid.StringMatching(`[^\n]{1,40}`).Draw(t, "description"),
+		// \r は CRLF の行末として FirstLine が削るため、説明の文字としては生成しない
+		// （\r だけの説明は削られて空になり、一般形でなくなる）。
+		description: rapid.StringMatching(`[^\r\n]{1,40}`).Draw(t, "description"),
 	}
 }
 
