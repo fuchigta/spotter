@@ -87,6 +87,9 @@ func TestIsBreaking(t *testing.T) {
 		{"通常の feat", "feat: 新機能を追加する", false},
 		{"本文中に BREAKING を含むが行頭ではない", "feat: 新機能\n\n詳細（BREAKING CHANGE: は含まない）", false},
 		{"パース不能な subject でもフッタがあれば true", "適当な文章\n\nBREAKING CHANGE: 挙動が変わる", true},
+		{"CRLF の subject の !", "feat!: 列挙値を変える\r\n\r\n詳細な本文", true},
+		{"CRLF の行末を除くと説明が空なら ! を見ない", "feat!: \r\n\n", false},
+		{"CRLF の行末を除くと説明が空でもフッタがあれば true", "feat!: \r\n\nBREAKING CHANGE: 挙動が変わる", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
