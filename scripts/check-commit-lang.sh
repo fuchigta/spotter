@@ -10,6 +10,11 @@
 # 日本語かどうかは UTF-8 の先頭バイトで判定する（ひらがな・カタカナ・全角記号・漢字は
 # 0xE3〜0xE9 で始まる）。grep -P（PCRE）は BSD grep に無く、手元の OS で結果が変わるため
 # 使わない。
+#
+# Dependabot のコミットは英語で生成され、こちらから書き換えられないため検査しない。
+# 検査には作者が渡されないので、メッセージの最終段落が Dependabot の署名トレーラ
+# "Signed-off-by: dependabot[bot] <support@github.com>" の 1 行だけであることを目印にする。
+# 同じ行が本文の途中にあるときや、ほかのトレーラと並んでいるときは免除しない。
 set -eu
 
 message_file=""
@@ -31,6 +36,16 @@ fi
 
 # git commit -v の差分プレビュー（scissors 行以降）とコメント行を落とす。
 message=$(sed -e '/^# -\{24\} >8 -\{24\}$/,$d' -e '/^#/d' "$message_file")
+
+dependabot_signoff='Signed-off-by: dependabot[bot] <support@github.com>'
+last_paragraph=$(printf '%s\n' "$message" | sed 's/[[:space:]]*$//' | awk '
+  /^$/ { blank = 1; next }
+  { if (blank) p = ""; blank = 0; p = p $0 "\n" }
+  END { printf "%s", p }
+')
+if [ "$last_paragraph" = "$dependabot_signoff" ]; then
+  exit 0
+fi
 
 subject=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/{p;q;}')
 description=$(printf '%s\n' "$subject" | sed -n -E 's/^[a-z]+(\([^)]*\))?!?: (.+)$/\2/p')
