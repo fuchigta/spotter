@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -31,7 +32,9 @@ func copyEmptyRepoTemplate(t *testing.T) string {
 		cmd.Dir = tmpl.dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			tmpl.err = fmt.Errorf("git init: %w\n%s", err, out)
+			return
 		}
+		tmpl.err = disableAutoMaintenance(filepath.Join(tmpl.dir, ".git"))
 	})
 	if tmpl.err != nil {
 		t.Fatalf("テンプレートリポジトリの作成に失敗しました: %v", tmpl.err)
@@ -41,6 +44,22 @@ func copyEmptyRepoTemplate(t *testing.T) string {
 		t.Fatalf("テンプレートリポジトリのコピーに失敗しました: %v", err)
 	}
 	return dir
+}
+
+// disableAutoMaintenance は gitDir の config に git の自動メンテナンスを止める設定を書き足す。
+// git がバックグラウンドで始めるメンテナンスは .git/objects/maintenance.lock を作っては消すため、
+// os.CopyFS がテンプレートを写している途中で列挙済みの lock が消えるとコピーが失敗する。
+// config はコピーにも含まれるので、コピー先の git 操作でも起きなくなる。
+func disableAutoMaintenance(gitDir string) error {
+	f, err := os.OpenFile(filepath.Join(gitDir, "config"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // removeEmptyRepoTemplate はテンプレートを消す。TestMain が m.Run の後に呼ぶ。
