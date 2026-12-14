@@ -37,6 +37,9 @@ func buildTestRepoTemplate(dir string) (string, error) {
 	if _, err := git("init", "-q", "-b", "main"); err != nil {
 		return "", err
 	}
+	if err := disableAutoMaintenance(filepath.Join(dir, ".git")); err != nil {
+		return "", err
+	}
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
 		return "", err
 	}
@@ -46,6 +49,22 @@ func buildTestRepoTemplate(dir string) (string, error) {
 		}
 	}
 	return git("rev-parse", "HEAD")
+}
+
+// disableAutoMaintenance は gitDir の config に git の自動メンテナンスを止める設定を書き足す。
+// git がバックグラウンドで始めるメンテナンスは .git/objects/maintenance.lock を作っては消すため、
+// os.CopyFS がテンプレートを写している途中で列挙済みの lock が消えるとコピーが失敗する。
+// config はコピーにも含まれるので、コピー先の git 操作でも起きなくなる。
+func disableAutoMaintenance(gitDir string) error {
+	f, err := os.OpenFile(filepath.Join(gitDir, "config"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // copyTestRepoTemplate はテンプレートを（初回だけ作ってから）t.TempDir() にコピーし、

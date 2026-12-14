@@ -75,6 +75,23 @@ func runGitForTemplate(dir string, args ...string) error {
 	return nil
 }
 
+// disableAutoMaintenance は gitDir（作業リポジトリなら .git、bare ならリポジトリ自身）の config に
+// git の自動メンテナンスを止める設定を書き足す。commit・push・fetch の後に git がバックグラウンドで
+// 始めるメンテナンスは .git/objects/maintenance.lock を作っては消すため、os.CopyFS がテンプレートを
+// 写している途中で列挙済みの lock が消えるとコピーが失敗する。config はコピーにも含まれるので、
+// コピー先の git 操作でも起きなくなる。git config を起動せずに書くのは、git の起動回数を増やさないため。
+func disableAutoMaintenance(gitDir string) error {
+	f, err := os.OpenFile(filepath.Join(gitDir, "config"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
+
 func runGitsForTemplate(dir string, cmds ...[]string) error {
 	for _, args := range cmds {
 		if err := runGitForTemplate(dir, args...); err != nil {
@@ -88,6 +105,9 @@ func runGitsForTemplate(dir string, cmds ...[]string) error {
 // までを dir に作る。
 func buildCheckTestRepo(dir string) error {
 	if err := runGitForTemplate(dir, "init", "-q", "-b", "main"); err != nil {
+		return err
+	}
+	if err := disableAutoMaintenance(filepath.Join(dir, ".git")); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
@@ -112,6 +132,9 @@ func buildPrePushTestRepo(dir string) error {
 		return err
 	}
 	if err := runGitForTemplate(remote, "init", "-q", "--bare"); err != nil {
+		return err
+	}
+	if err := disableAutoMaintenance(remote); err != nil {
 		return err
 	}
 	return runGitsForTemplate(local,
