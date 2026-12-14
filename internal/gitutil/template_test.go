@@ -118,3 +118,13 @@ func TestNewTestRepoCopyIsClean(t *testing.T) {
 		t.Errorf("前のコピーでのコミットが次のコピーに漏れている: HEAD = %q, want %q", got, sha)
 	}
 }
+
+// TestNewTestRepoCopyDisablesAutoMaintenance は、テンプレートのコピーで git の自動メンテナンスが
+// 無効になっていることを確かめる。
+func TestNewTestRepoCopyDisablesAutoMaintenance(t *testing.T) {
+	repo, _ := newTestRepo(t)
+	const want = "maintenance.auto false\ngc.auto 0"
+	if got := runGit(t, repo.Dir, "config", "--get-regexp", `^(maintenance|gc)\.auto$`); got != want {
+		t.Errorf("自動メンテナンスの設定 = %q, want %q", got, want)
+	}
+}

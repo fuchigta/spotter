@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -69,5 +70,20 @@ func removeEmptyRepoTemplate() {
 	}
 	if err := os.RemoveAll(emptyRepoTemplate.dir); err != nil {
 		fmt.Fprintf(os.Stderr, "hooks: テンプレート %s の削除に失敗しました: %v\n", emptyRepoTemplate.dir, err)
+	}
+}
+
+// TestEmptyRepoTemplateCopyDisablesAutoMaintenance は、テンプレートのコピーで git の自動メンテナンスが
+// 無効になっていることを確かめる。
+func TestEmptyRepoTemplateCopyDisablesAutoMaintenance(t *testing.T) {
+	cmd := exec.Command("git", "config", "--get-regexp", `^(maintenance|gc)\.auto$`)
+	cmd.Dir = copyEmptyRepoTemplate(t)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git config: %v", err)
+	}
+	const want = "maintenance.auto false\ngc.auto 0"
+	if got := strings.TrimSpace(string(out)); got != want {
+		t.Errorf("自動メンテナンスの設定 = %q, want %q", got, want)
 	}
 }
