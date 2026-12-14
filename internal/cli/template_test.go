@@ -219,3 +219,30 @@ func TestRepoTemplateCopiesAreCleanAndIndependent(t *testing.T) {
 		})
 	}
 }
+
+// TestRepoTemplateCopiesDisableAutoMaintenance は、テンプレートのコピー（bare の remote も含む）で
+// git の自動メンテナンスが無効になっていることを確かめる。
+func TestRepoTemplateCopiesDisableAutoMaintenance(t *testing.T) {
+	tests := []struct {
+		name string
+		copy func(t *testing.T) (local, remote string)
+	}{
+		{"newCheckTestRepo", func(t *testing.T) (string, string) { t.Helper(); return newCheckTestRepo(t), "" }},
+		{"newPrePushTestRepo", newPrePushTestRepo},
+		{"newPrePushTestRepoWithConfig", newPrePushTestRepoWithConfig},
+	}
+	const want = "maintenance.auto false\ngc.auto 0"
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			local, remote := tt.copy(t)
+			for _, dir := range []string{local, remote} {
+				if dir == "" {
+					continue
+				}
+				if got := runGitCLIForCheckTest(t, dir, "config", "--get-regexp", `^(maintenance|gc)\.auto$`); got != want {
+					t.Errorf("%s の自動メンテナンスの設定 = %q, want %q", dir, got, want)
+				}
+			}
+		})
+	}
+}
