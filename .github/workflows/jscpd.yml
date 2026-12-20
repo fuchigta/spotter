@@ -6,9 +6,10 @@ name: jscpd
 #
 # - 版: jscpd 5.4.3（Rust エンジン）
 # - 検出の基準: 既定値（min-tokens 50・min-lines 5・mode mild）。.gitignore は既定で除外される
-# - 実測: 140 ファイル・17 クローン、重複率は行 1.02%・トークン 1.04%
+# - 実測: 149 ファイル・17 クローン、重複率は行 0.99%・トークン 1.01%
 # - threshold: 行の重複率と比べられ、超えたときだけ失敗する。実測に約 0.5 ポイントの余裕を
-#   持たせて 1.5 に置くラチェットとして扱い、重複を減らして実測が下がったら threshold も引き下げる
+#   持たせて 1.5 に置くラチェットとして扱い、重複を減らして実測が下がったら threshold も引き下げる。
+#   引き下げ忘れは scripts/jscpd.sh が threshold と実測の差（0.7 ポイントまで許す）で検出する
 # - ignore:
 #   - **/*_test.go: テーブル駆動テストは性質上似た形が並び、ゲートで見たいのは本番コードの
 #     重複であるため外す。テストを含めると 194 ファイル・246 クローン・行 6.91% で、クローンの
@@ -33,4 +34,4 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: jscpd
-        run: npx --yes jscpd@5.4.3 --no-tips --no-colors .
+        run: bash scripts/jscpd.sh
