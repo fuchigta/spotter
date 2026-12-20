@@ -3,9 +3,20 @@
 # このリポジトリは spotter 自身の開発リポジトリなので、インストール済みバイナリではなく
 # 常に手元のソースを `go run` で検証する（フックの cwd はリポジトリのトップレベル）。
 
-# CI (.github/workflows/ci.yml) と同じ検査を push の前に手元で再現する。
-# spotter が管理するブロックの外にあるため、hooks install の再実行で消えない。
-bash scripts/verify.sh || exit 1
+# spotter が管理するブロックの外にあるため、以下は hooks install の再実行で消えない。
+
+# 標準入力（push する ref の一覧）はタグの検査と spotter の両方が読むので、ファイルに
+# 受けてから標準入力をそのファイルに差し替える。
+refs=$(mktemp) || exit 1
+trap 'rm -f "$refs"' EXIT
+cat >"$refs"
+exec <"$refs"
+
+# リリースのタグは、指すコミットの CI が成功していなければ外に出さない。
+bash scripts/check-tag-ci.sh <"$refs" || exit 1
+
+# CI と同じ検査を push の前に手元で再現する。
+bash scripts/verify.sh </dev/null || exit 1
 
 # --- spotter (managed) begin ---
 if command -v go >/dev/null 2>&1; then

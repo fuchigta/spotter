@@ -92,9 +92,8 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 ## 検査では見きれない決まり
 
 - push したら `gh run watch <run-id> --exit-status` で CI の全ジョブの成功を確かめる。
-  失敗していたら、次の push やタグより先に直す
-- タグを打つ前に、そのコミットの CI が成功していることを確かめる（リリースのワークフローも
-  CI を通すが、失敗してから気づくより早い）
+  失敗していたら、次の push やタグより先に直す。リリースのタグ（`v*`）の push は、指すコミットで
+  CI・jscpd・mutation が成功していなければ pre-push フック（`scripts/check-tag-ci.sh`）が止める
 - テストはテーブル駆動で、決定論的に書く
 - 新しい識別子には [CONTEXT.md](CONTEXT.md) の用語に対応する英語を使い、用語を新しく
   作ったら CONTEXT.md に括弧で識別子を添える。添えた識別子がコードで宣言されているかは
