@@ -74,7 +74,8 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 
 基準の動かし方:
 
-- カバレッジが上がったら、同じコミットで `.testcoverage.yml` の基準値を今の値の整数部まで引き上げる
+- カバレッジが上がったら、同じコミットで `.testcoverage.yml` の基準値を今の値の整数部まで引き上げる。
+  実測の整数部が基準値を上回るパッケージと基準値の無いパッケージは `scripts/coverage.sh` が落とす
 - ミューテーションの生き残りが上限を超えたら上限を上げずにテストを足し、生き残りが減ったら
   同じコミットで上限を引き下げる。重複率が下がったら `.jscpd.json` の threshold も引き下げる
 - `.golangci.yml` と `.testcoverage.yml` を変えるコミットには `Quality-Gate-Config: skip <理由>` で
