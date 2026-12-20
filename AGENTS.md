@@ -62,12 +62,14 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 
 手元で再現するコマンド（閾値・上限の現在値は各設定ファイルが正）:
 
-- `bash scripts/verify.sh`: gofmt・go mod tidy・vet・build・test・golangci-lint・カバレッジを
+- `bash scripts/verify.sh`: gofmt・go mod tidy・vet・build・test・golangci-lint・カバレッジ・複雑度・重複を
   まとめて走らせる（pre-push フックも実行する）。出力を `tail` などで切るときは終了コードで成否を判断する。
-  race・複雑度・重複・ミューテーションは含まないので、下の個別コマンドで確かめる
+  race とミューテーションは含まないので、下の個別コマンドで確かめる。複雑度には PATH 上の cccc v1.8.6、
+  重複には Node.js（npx）が要る
 - golangci-lint（`.golangci.yml`）: `bash scripts/tool.sh golangci-lint run ./...`
 - カバレッジ（`.testcoverage.yml`）: `bash scripts/coverage.sh`（文の数え方が Go の版で変わるため、go.mod の toolchain の版で測る）
-- 複雑度（`cccc.toml`）: cccc v1.8.6 を入れてルートで `cccc .`（Go 製ではないため `tools/` では固定しない）
+- 複雑度（`cccc.toml`）: `bash scripts/complexity.sh`（cccc は Go 製ではないため `tools/` では固定せず、
+  PATH 上の cccc の版が CI と違えば測らずに失敗する）
 - 重複（`.jscpd.json`）: `bash scripts/jscpd.sh`（jscpd を直接走らせるなら `--ignore` は設定の `ignore` を置き換えるので渡さない）
 - ミューテーション（`scripts/mutation.sh` の対象パッケージ）: `bash scripts/mutation.sh origin/main`
 - シェルスクリプトの整形: `bash scripts/tool.sh shfmt -w scripts`
