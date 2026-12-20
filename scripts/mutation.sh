@@ -93,3 +93,9 @@ if [ "$surviving" -gt "$max_surviving" ]; then
   echo "scripts/mutation.sh: 生き残りが上限を超えています。上の LIVED / NOT COVERED を殺すテストを足してください" >&2
   exit 1
 fi
+# 上限は --all の生き残りに置くラチェットなので、全体を測ったときに下回っていれば引き下げ忘れ。
+# 差分実行の生き残りは差分の大きさで変わるため、上限と比べるのは超える側だけにする。
+if [ "$base" = "--all" ] && [ "$surviving" -lt "$max_surviving" ]; then
+  echo "scripts/mutation.sh: 生き残りが上限を下回っています。max_surviving を $surviving に引き下げてください" >&2
+  exit 1
+fi

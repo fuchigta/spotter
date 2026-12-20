@@ -68,7 +68,7 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 - golangci-lint（`.golangci.yml`）: `bash scripts/tool.sh golangci-lint run ./...`
 - カバレッジ（`.testcoverage.yml`）: `bash scripts/coverage.sh`（文の数え方が Go の版で変わるため、go.mod の toolchain の版で測る）
 - 複雑度（`cccc.toml`）: cccc v1.8.6 を入れてルートで `cccc .`（Go 製ではないため `tools/` では固定しない）
-- 重複（`.jscpd.json`）: `npx --yes jscpd@5.4.3 .`（`--ignore` は設定の `ignore` を置き換えるので渡さない）
+- 重複（`.jscpd.json`）: `bash scripts/jscpd.sh`（jscpd を直接走らせるなら `--ignore` は設定の `ignore` を置き換えるので渡さない）
 - ミューテーション（`scripts/mutation.sh` の対象パッケージ）: `bash scripts/mutation.sh origin/main`
 - シェルスクリプトの整形: `bash scripts/tool.sh shfmt -w scripts`
 
@@ -77,7 +77,10 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
 - カバレッジが上がったら、同じコミットで `.testcoverage.yml` の基準値を今の値の整数部まで引き上げる。
   実測の整数部が基準値を上回るパッケージと基準値の無いパッケージは `scripts/coverage.sh` が落とす
 - ミューテーションの生き残りが上限を超えたら上限を上げずにテストを足し、生き残りが減ったら
-  同じコミットで上限を引き下げる。重複率が下がったら `.jscpd.json` の threshold も引き下げる
+  同じコミットで上限を引き下げる。引き下げ忘れは `bash scripts/mutation.sh --all` が落とすが、
+  CI は差分実行だけなので、対象のテストを足したら `--all` で測り直す
+- 重複率が下がったら `.jscpd.json` の threshold も引き下げる。threshold が実測より 0.7 ポイントを
+  超えて上にあると `scripts/jscpd.sh` が落とす
 - `.golangci.yml` と `.testcoverage.yml` を変えるコミットには `Quality-Gate-Config: skip <理由>` で
   何をなぜ変えたかを書く。基準を上げる変更も緩める変更と区別できないため、上げるときも書く
 - `.spotter.yml` を緩める変更には `Config-Guard: skip[対象] <理由>` を書く（対象を絞らない
