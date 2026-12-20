@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# push する前に .github/workflows/ci.yml のジョブのうち手元で再現できるものをまとめて
-# 走らせる（race detector は cgo を要し遅いため対象外）。CI で落ちて気づくのではなく、
-# push する前に同じ検査を手元で再現するためのもの。
+# push する前に CI のジョブのうち手元で再現できるものをまとめて走らせる。CI で落ちて
+# 気づくのではなく、push する前に同じ検査を手元で再現するためのもの。race detector は
+# cgo を要し遅いため、ミューテーションは対象パッケージの全テストを何十回も回すため対象外。
+# 複雑度（cccc）と重複（jscpd）はどちらも数秒で終わるので含める。
 set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,5 +38,11 @@ bash scripts/tool.sh golangci-lint run ./...
 
 echo "==> coverage"
 bash scripts/coverage.sh
+
+echo "==> complexity (cccc)"
+bash scripts/complexity.sh
+
+echo "==> duplication (jscpd)"
+bash scripts/jscpd.sh
 
 echo "==> verify.sh: OK"
