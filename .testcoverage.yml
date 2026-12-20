@@ -22,6 +22,8 @@ override:
     threshold: 88
   - path: ^internal/check/commitintent$
     threshold: 94
+  - path: ^internal/check/commitsubject$
+    threshold: 100
   - path: ^internal/check/companionfiles$
     threshold: 95
   - path: ^internal/check/configguard$
