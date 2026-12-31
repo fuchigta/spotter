@@ -66,6 +66,9 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
   まとめて走らせる（pre-push フックも実行する）。出力を `tail` などで切るときは終了コードで成否を判断する。
   race とミューテーションは含まないので、下の個別コマンドで確かめる。複雑度には PATH 上の cccc v1.8.6、
   重複には Node.js（npx）が要る
+- 変更に関わるテストだけ: `bash scripts/test-changed.sh`（origin/main から分かれた後の変更と、その逆依存のパッケージ。
+  未コミットの変更だけなら `HEAD` を渡し、対象の確認だけなら `--list` を付ける）。編集の合間の確認用で、
+  push する前の全件確認は `scripts/verify.sh` で行う
 - golangci-lint（`.golangci.yml`）: `bash scripts/tool.sh golangci-lint run ./...`
 - カバレッジ（`.testcoverage.yml`）: `bash scripts/coverage.sh`（文の数え方が Go の版で変わるため、go.mod の toolchain の版で測る）
 - 複雑度（`cccc.toml`）: `bash scripts/complexity.sh`（cccc は Go 製ではないため `tools/` では固定せず、
