@@ -54,7 +54,7 @@ type Loosening struct {
 
 // Target は check.ScopedExemptable のスコープ付き免除の対象（Violation.Target）を返す。
 // 対象の単位は検査キー単位（checks.<key> は中の全ての緩和をまとめて 1 つの対象にする）。
-// KindUnparsable と、checks/types/required_version 以外のトップレベルキーの変更は
+// KindUnparsable と、展開できない preset・未知のトップレベルキーの変更は
 // 個々の checks.<key> を突き合わせられない設定ファイル全体の緩和なので、configPath
 // （設定ファイルのパス）を対象にする。
 func (l Loosening) Target(configPath string) string {
@@ -76,7 +76,8 @@ func (l Loosening) Target(configPath string) string {
 
 // Snapshot は 1 つの .spotter.yml を汎用的な木として読み込んだもの。config.Load と
 // 違い、未知の type や未知のキーでも失敗しない（比較元・終点のどちらが今の
-// config.Load の検証を通らない状態でも比較できるようにするため）。
+// config.Load の検証を通らない状態でも比較できるようにするため）。preset は Load と同じ
+// 規則で checks に展開済みなので、比較する側はプリセット由来かどうかを区別しない。
 type Snapshot struct {
 	root map[string]any
 }
@@ -99,6 +100,9 @@ func Parse(data []byte) (*Snapshot, error) {
 	root, ok := normalizeValue(raw).(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("configdiff: トップレベルがマッピングではありません")
+	}
+	if err := expandPresets(root); err != nil {
+		return nil, err
 	}
 	return &Snapshot{root: root}, nil
 }
@@ -276,6 +280,7 @@ func Diff(base, target []byte) []Loosening {
 
 	var out []Loosening
 	out = append(out, diffRequiredVersion(baseSnap, targetSnap)...)
+	out = append(out, diffUnresolvedPresets(baseSnap, targetSnap)...)
 	out = append(out, diffTopUnknownKeys(baseSnap, targetSnap)...)
 	out = append(out, diffChecks(baseSnap, targetSnap)...)
 	out = append(out, diffTypes(baseSnap, targetSnap)...)

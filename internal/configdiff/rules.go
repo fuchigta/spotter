@@ -54,8 +54,9 @@ var checkCommonFields = map[string]bool{"type": true, "exempt": true}
 
 // topLevelFields は config.Config の yaml タグのうち、Diff がトップレベルで特別扱いする
 // もの（checks は diffChecks、types は diffTypes、required_version は
-// diffRequiredVersion が見る）。
-var topLevelFields = map[string]bool{"checks": true, "types": true, "required_version": true}
+// diffRequiredVersion が見る。preset は Parse が checks に展開し、展開できなかった分だけを
+// diffUnresolvedPresets が見る）。
+var topLevelFields = map[string]bool{"checks": true, "types": true, "required_version": true, "preset": true}
 
 // typeConfigFields は config.TypeConfig の yaml タグ。全て diffTypeConfig が
 // KindChanged として比較する（default だけ内側の granularity のみを見る）。
@@ -92,7 +93,7 @@ func compareRequiredVersion(base, target string) []Loosening {
 	return nil
 }
 
-// diffTopUnknownKeys は checks/types/required_version 以外のトップレベルキーの変更を見る。
+// diffTopUnknownKeys は topLevelFields に無いトップレベルキーの変更を見る。
 func diffTopUnknownKeys(base, target *Snapshot) []Loosening {
 	var out []Loosening
 	for _, k := range unionKeys(base.root, target.root) {

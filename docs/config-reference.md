@@ -1,10 +1,12 @@
 # `.spotter.yml` 全体リファレンス
 
-既定のパスは `.spotter.yml`（`--config` で変更可）です。トップレベルは 3 つのキーだけを
+既定のパスは `.spotter.yml`（`--config` で変更可）です。トップレベルは次のキーだけを
 持ちます。
 
 ```yaml
 required_version: v0.1.0
+
+preset: <プリセット名>
 
 types:
   <type 名>: { ... }
@@ -42,7 +44,7 @@ checks:
 が組み込み type の一覧・起動粒度とのズレを検知します）。
 
 `.spotter.yml` に知らないキー（typo を含む）を書くと `Load` が起動時エラーにします。
-トップレベル（`required_version`/`types`/`checks`）、`types.<name>` とその
+トップレベル（`required_version`/`preset`/`types`/`checks`）、`types.<name>` とその
 `default`、`checks.<key>.exempt`、`pairs`/`sources`/`rules`/`companions` の各要素などは、
 ゼロ値を明示的に書いた場合も含めてこの対象です。組み込み type の `checks.<key>` 直下（例:
 `commit-subject` に `doc-sync` 用の `pairs` を書いた場合）と、`unwanted-files`/`diff-content`
@@ -93,6 +95,97 @@ checks:
 同じ組み込み type を複数のキーでインスタンス化することもできます（例:
 `doc-sync-frontend` と `doc-sync-backend` を別々の `pairs` で）。免除トレーラの既定名は
 type ではなく**キー名**から生成されるため、この場合でもトレーラ名は衝突しません。
+
+## `preset`
+
+同梱の検査集合（プリセット）を名前で有効にします。書かなければ何も足されません。
+
+```yaml
+preset: minimal
+```
+
+複数を使うときはリストで書きます。
+
+```yaml
+preset: [minimal, go]
+```
+
+| プリセット | 有効になる検査（キー） |
+|---|---|
+| `minimal` | `unwanted-files`（ログ・`.env`・秘密鍵・1 MiB を超えるファイル）、`doc-links` |
+| `go` | `unwanted-files`（`minimal` の内容に `*.exe`・`*.test` を加えたもの）、`doc-links`、`doc-paths`、`commit-subject`、`diff-content`、`companion-files`、`diff-size` |
+
+定義は `spotter-setup` スキルのテンプレートと同じファイルです。全文は次のコマンドで見られます
+（`go` なら `spotter.go.yml`）。
+
+```
+spotter skills show spotter-setup --file assets/spotter.minimal.yml
+```
+
+プリセットは設定を読み込む時点で `checks` に展開され、それ以降は `checks` に直接書いた検査と
+同じに扱われます。免除トレーラ・`types.<type>.default`・`spotter check <キー>`・
+`spotter config lint`・`spotter config explain` もそのまま効きます。有効になった検査と
+由来のプリセットは `spotter doctor` で確認できます（`preset=go` のように表示されます）。
+
+同梱していない名前を書くと、使える名前を添えた設定エラーになります。
+
+### 上書き
+
+- `checks` に同じ**キー**の検査を書くと、プリセットの定義は**丸ごと**置き換わります。
+  フィールド単位では混ぜません。混ぜると、何が有効なのかを設定ファイルから読み取れなく
+  なるためです。一部だけ変えたいときも、残したいフィールドを含めて全部書いてください
+- 複数のプリセットでキーが重なったら、**後ろに書いたプリセット**の定義が勝ちます
+- キーが違えば、同じ type でも両方の検査が走ります
+- プリセットの検査を 1 つだけ外す書き方はありません。不要な検査があるなら、プリセットを
+  使わずに必要な検査を `checks` に書いてください
+
+```yaml
+preset: go
+
+checks:
+  # go プリセットの diff-size を置き換える。exclude もここに書かないと残らない
+  diff-size:
+    type: diff-size
+    max_files: 50
+    max_lines: 1500
+    exclude: ['**/*.sum']
+```
+
+### プロジェクトに合わせる値
+
+`minimal` には、プロジェクト固有の値が要る検査を入れていません。たとえば `doc-paths` は
+`path_prefixes` が必須なので、使うなら自分で足します。
+
+```yaml
+preset: minimal
+
+checks:
+  doc-paths:
+    type: doc-paths
+    path_prefixes: [src]
+```
+
+`go` は Go の慣習に合わせた値を持っています。リポジトリと違うなら、同じキーで置き換えて
+ください。実在しないディレクトリを指したままだと `spotter config lint` が報告します。
+
+| キー | 持っている値 |
+|---|---|
+| `doc-paths` | `path_prefixes: [internal, cmd, pkg]` |
+| `companion-files` | `internal/**/*.go` に同じディレクトリの `_test.go` を求める |
+| `commit-subject` | `allowed_types: [feat, fix, perf, refactor, docs, test, build, ci, chore, revert]` |
+| `diff-size` | `max_files: 30`、`max_lines: 1500`、`exclude: ['**/*.sum']` |
+
+### バイナリの版との関係
+
+プリセットの中身は spotter のバイナリに入っているので、版が変わると検査も変わることがあります。
+手元と CI で同じ検査を走らせるため、プリセットを使うなら [`required_version`](versioning.md) も
+指定してください。
+
+### 設定を緩める変更の検出
+
+[config-guard](checks/config-guard.md) を有効にしていれば、`preset` の行を消す・弱い定義で
+上書きするといった変更も、検査を直接消したり緩めたりしたときと同じように捕まります。
+config-guard はどのプリセットにも含まれないので、`checks` に自分で足してください。
 
 ## `types`
 

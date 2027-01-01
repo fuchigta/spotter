@@ -24,6 +24,11 @@ type Config struct {
 	// RequiredVersion は spotter バイナリの下限バージョン（例: "v0.3.0"）。満たさなければ
 	// 検査を実行せずエラーにする（internal/version.Satisfies）。
 	RequiredVersion string `yaml:"required_version,omitempty"`
+	// Preset は有効にするプリセットの名前。Load が Checks に展開するので、検査の実行側は
+	// Checks だけを見ればよい。
+	Preset StringOrList `yaml:"preset,omitempty"`
+
+	presetOrigin map[string]string
 }
 
 // CheckConfig は 1 つの検査インスタンスの設定。type によって解釈するフィールドが変わる。
@@ -162,7 +167,7 @@ type CompanionRule struct {
 }
 
 // StringOrList は YAML 上でスカラー文字列 1 つとしても、文字列の配列としても書けるフィールド
-// の値。companion-files の companion（相方の候補を複数書けるようにするため）で使う。
+// の値。companion-files の companion（相方の候補）とトップレベルの preset で使う。
 type StringOrList []string
 
 // UnmarshalYAML はスカラーノードを要素 1 つの配列として、シーケンスノードをそのまま
@@ -385,6 +390,10 @@ func Load(path string) (*Config, error) {
 		// io.EOF は「ドキュメントが 1 つも無い」ケース（空ファイル・コメントのみ等）。
 		// yaml.Unmarshal はこの場合エラーにせず cfg をゼロ値のまま返すため、それに合わせる。
 		return nil, fmt.Errorf("config: %s の解析に失敗しました: %w%s", path, err, yamlErrorHint(err))
+	}
+
+	if err := cfg.applyPresets(); err != nil {
+		return nil, err
 	}
 
 	for name, tc := range cfg.Types {

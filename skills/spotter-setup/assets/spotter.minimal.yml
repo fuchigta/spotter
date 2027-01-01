@@ -1,6 +1,8 @@
 # spotter の最小構成テンプレート。言語を問わず安全に導入できる検査だけを含みます。
 # そのまま使わず、リポジトリの実情に合わせて調整し、必ず空振りテストしてから
 # 導入してください。このヘッダコメントは導入後に削除して構いません。
+# checks は `preset: minimal` の中身を兼ねるので、プロジェクト固有の値が要る検査は
+# コメントアウトした例としてだけ置いています。
 
 # required_version: v0.3.0  # 導入時点の spotter --version の出力（例: "spotter version v0.3.0" なら v0.3.0）に置き換えて有効化する
 
@@ -18,8 +20,8 @@ checks:
   doc-links:
     type: doc-links
 
-  # path_prefixes は必須（省略すると検査が意味をなさない）。
+  # path_prefixes は必須（省略すると検査が意味をなさない）。コメントを外し、
   # リポジトリのトップレベルのソースディレクトリ名に置き換えること。
-  doc-paths:
-    type: doc-paths
-    path_prefixes: [src]
+  # doc-paths:
+  #   type: doc-paths
+  #   path_prefixes: [src]
