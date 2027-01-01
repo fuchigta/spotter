@@ -124,7 +124,7 @@ spotter skills show <name> [--file <path>] [--list]  # スキルの SKILL.md・�
 spotter skills install <target> [--scope project|user] [--only <names>] [--force]  # スキルの設置
 spotter skills uninstall <target> [--scope project|user] [--only <names>] [--force] [--dry-run]  # スキルの削除
 spotter skills status [--scope project|user]         # 設置済みスキルの状況
-spotter doctor                                       # 検査一覧・フック設置状況の表示
+spotter doctor                                       # 検査一覧（プリセット由来ならその名前も）・フック設置状況の表示
 spotter update [--check] [--version <バージョン>]     # バイナリを GitHub Releases の版に更新する
 ```
 
@@ -186,9 +186,10 @@ CI だけ落ちる、という状態になるためです）。
 
 ## 設定ファイルのリファレンス
 
-`.spotter.yml`（既定のパス。`--config` で変更可）は `checks` / `types` / `required_version`
-の 3 つのトップレベルキーを持ちます。`checks` に検査を列挙し、`types` は
-組み込み type の default 上書き、または外部コマンド type の登録に使います。全体構造と
+`.spotter.yml`（既定のパス。`--config` で変更可）は `checks` / `preset` / `types` /
+`required_version` のトップレベルキーを持ちます。`checks` に検査を列挙し、`types` は
+組み込み type の default 上書き、または外部コマンド type の登録に使います。`preset: minimal`
+のように書くと、同梱の検査集合（プリセット）をまとめて有効にできます。全体構造と
 各フィールドの詳細は [docs/config-reference.md](docs/config-reference.md) を参照してください。
 
 ## コーディングエージェント向けスキル

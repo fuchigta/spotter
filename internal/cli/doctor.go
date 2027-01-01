@@ -108,7 +108,11 @@ func printConfiguredChecks(stdout io.Writer, cfg *config.Config) bool {
 			buildFailed = true
 			continue
 		}
-		fmt.Fprintf(stdout, "  - %s（type=%s, granularity=%s）\n", key, cc.Type, runner.Granularity())
+		origin := ""
+		if preset := cfg.PresetOf(key); preset != "" {
+			origin = ", preset=" + preset
+		}
+		fmt.Fprintf(stdout, "  - %s（type=%s, granularity=%s%s）\n", key, cc.Type, runner.Granularity(), origin)
 	}
 	return buildFailed
 }
