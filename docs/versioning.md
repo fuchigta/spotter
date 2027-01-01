@@ -9,6 +9,12 @@ required_version: v0.1.0
 「手元で通ったものは CI でも通る」という `spotter` の前提を壊します。`required_version`
 はこれを防ぐための下限バージョン指定です。
 
+[プリセット](config-reference.md#preset)を使う設定では、`required_version` の指定を推奨します。
+プリセットの中身はバイナリに入っていて版によって変わりうるため、`.spotter.yml` が同じでも、
+手元と CI のバイナリの版が違うと走る検査が違うことがあるからです。`required_version` は下限
+なので、それより新しい版どうしの違いまでは防げません。揃えるには、CI で入れる版も固定して
+ください。`preset` に対応していない古いバイナリは、知らないキーとして設定エラーにします。
+
 ## 挙動
 
 - `spotter check` / `spotter doctor` は、設定を読み込んだ直後にバージョンを検証します
