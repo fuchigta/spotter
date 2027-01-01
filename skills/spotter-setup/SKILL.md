@@ -47,6 +47,12 @@ metadata:
 `spotter.python.yml`）。ゼロから書くのではなく、近い言語のテンプレートをコピーして
 リポジトリの実情に合わせて調整してください。
 
+テンプレートの検査をほぼそのまま使えるなら、写す代わりに `preset: minimal` や `preset: go` と
+書けます（node / python のプリセットはありません）。置き換えたい検査だけを `checks` に同じキーで
+丸ごと書きます。中身がバイナリの版で変わりうるので、`required_version` も必ず指定してください。
+展開後の検査は `spotter doctor` で確認できます（同梱されていれば `spotter-docs` スキルの
+`config-reference.md` も参照）。
+
 7. **生成と構文検証** — リポジトリ外の一時ファイル（例 `spotter.yml.candidate`）に書き、
    `spotter doctor --config <一時パス>` で構文・型エラーを潰す
 8. **空振りテスト** — `spotter check --config <一時パス> --range "-10 HEAD"`
