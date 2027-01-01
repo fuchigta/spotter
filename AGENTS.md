@@ -30,8 +30,8 @@ spotter が利用者に約束していることは [docs/principles.md](docs/pri
   `[]Violation`。この 2 つを混ぜず、`Violation` に重大度は持たせない
 - 1 つの検査に責務を 1 つだけ持たせ、同じ問題を 2 回報告しない（例: subject が
   Conventional Commits でなければ `commit-intent` は黙り、`commit-subject` に任せる）
-- 言語やプロジェクトに依存する知識は組み込み検査に入れず、`command` 型か
-  ドキュメントのレシピに逃がす
+- 言語やプロジェクトに依存する知識は組み込み検査の既定値に入れず、利用者が
+  明示的に選ぶプリセットか、`command` 型かドキュメントのレシピに逃がす
 - 設定は「未指定」と「false」を区別する（例: `exempt.enable` はポインタ）。解決順は
   システム既定 → `types.<type>.default` → `checks.<key>`
 - `config lint` は静的な走査にとどめ、「一致しないことが正常」なフィールド
