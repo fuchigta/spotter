@@ -122,6 +122,9 @@ func topLevelYAMLTags(t *testing.T, v any) map[string]bool {
 	out := make(map[string]bool)
 	for i := 0; i < rt.NumField(); i++ {
 		f := rt.Field(i)
+		if !f.IsExported() {
+			continue // yaml.v3 は非公開フィールドを読み書きしない
+		}
 		name, inline := yamlTagName(f.Tag)
 		if inline {
 			continue

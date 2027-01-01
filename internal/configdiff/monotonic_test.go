@@ -49,6 +49,15 @@ var monotonicConfigs = []string{
 	// exempt.enable を無効から既定（有効）に戻す。
 	"checks: {a: {type: doc-sync, exempt: {enable: false}}}\n",
 	"checks: {a: {type: doc-sync}}\n",
+
+	// プリセットを足し引きし、プリセット由来の検査を弱い定義で上書きする。
+	"preset: go\n",
+	"preset: [minimal, go]\n",
+	"preset: [go, minimal]\n",
+	"preset: minimal\n",
+	"preset: go\nchecks: {diff-size: {type: diff-size, max_lines: 5000}}\n",
+	"preset: minimal\nchecks: {unwanted-files: {type: unwanted-files}}\n",
+	"checks: {doc-links: {type: doc-links}}\n",
 }
 
 func TestDiffIsReflexive(t *testing.T) {

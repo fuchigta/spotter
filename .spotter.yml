@@ -136,6 +136,9 @@ checks:
       # docs/config-reference.md（.spotter.yml 全体のスキーマ）
       - paths: 'internal/config/*.go'
         doc: docs/config-reference.md
+      # プリセットの中身は利用者が設定ファイルから読み取れないので、ドキュメントの表を頼りにする
+      - paths: 'skills/spotter-setup/assets/spotter.{minimal,go}.yml'
+        doc: docs/config-reference.md
       - paths: 'internal/confighygiene/*.go'
         doc: docs/config-reference.md
 
